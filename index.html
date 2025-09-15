@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบประเมินผลพนักงาน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        .loader {
+            border: 5px solid #f3f3f3; border-radius: 50%; border-top: 5px solid #3498db;
+            width: 50px; height: 50px; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .score-radio {
+            -webkit-appearance: none; appearance: none; background-color: #fff; margin: 0;
+            font: inherit; color: currentColor; width: 1.5em; height: 1.5em;
+            border: 0.15em solid currentColor; border-radius: 50%;
+            transform: translateY(-0.075em); display: grid; place-content: center;
+        }
+        .score-radio::before {
+            content: ""; width: 0.8em; height: 0.8em; border-radius: 50%;
+            transform: scale(0); transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em #3498db;
+        }
+        .score-radio:checked::before { transform: scale(1); }
+        .sticky-score { position: sticky; top: 1rem; z-index: 10; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-4xl mx-auto">
+
+        <!-- Loading Spinner -->
+        <div id="loading" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center z-50 hidden">
+            <div class="loader"></div>
+        </div>
+
+        <!-- Login Page -->
+        <div id="login-page">
+            <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg max-w-md mx-auto">
+                <h1 class="text-2xl md:text-3xl font-bold text-center text-gray-800 mb-2">ระบบประเมินผลพนักงาน</h1>
+                <p class="text-center text-gray-500 mb-6 md:mb-8">กรุณาลงชื่อเข้าสู่ระบบ</p>
+                <form id="login-form">
+                    <div class="mb-4">
+                        <label for="employee-id" class="block text-gray-700 text-sm font-bold mb-2">รหัสพนักงาน:</label>
+                        <input type="text" id="employee-id" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" required>
+                    </div>
+                    <div class="mb-6">
+                        <label for="password" class="block text-gray-700 text-sm font-bold mb-2">รหัสผ่าน:</label>
+                        <div class="relative">
+                            <input type="password" id="password" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline pr-10" required>
+                            <button type="button" id="toggle-password" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500">
+                                <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                <svg class="w-5 h-5 eye-slash-icon hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7 1.274-4.057 5.064-7 9.542-7 .847 0 1.673.124 2.458.35M18.428 14.471A9.957 9.957 0 0012 13a3 3 0 10-3 3M15 12a3 3 0 01-3 3m-3-3a3 3 0 00-3-3m12 9l-3-3m-3-3l-3-3m0 0l-3-3m3 3l3 3"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-center">
+                        <button type="submit" class="w-full bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300">เข้าสู่ระบบ</button>
+                    </div>
+                </form>
+                <p id="login-error" class="text-red-500 text-center mt-4 hidden">รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง</p>
+            </div>
+        </div>
+
+        <!-- Change Password Page -->
+        <div id="change-password-page" class="hidden">
+            <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg max-w-md mx-auto">
+                <h1 class="text-2xl font-bold text-center text-gray-800 mb-2">ตั้งรหัสผ่านใหม่</h1>
+                <p class="text-center text-gray-500 mb-6">เพื่อความปลอดภัย กรุณาตั้งรหัสผ่านใหม่</p>
+                <form id="change-password-form">
+                    <div class="mb-4">
+                        <label for="new-password" class="block text-gray-700 text-sm font-bold mb-2">รหัสผ่านใหม่:</label>
+                         <div class="relative">
+                            <input type="password" id="new-password" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 pr-10" required>
+                             <button type="button" id="toggle-new-password" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500">
+                                <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                <svg class="w-5 h-5 eye-slash-icon hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7 1.274-4.057 5.064-7 9.542-7 .847 0 1.673.124 2.458.35M18.428 14.471A9.957 9.957 0 0012 13a3 3 0 10-3 3M15 12a3 3 0 01-3 3m-3-3a3 3 0 00-3-3m12 9l-3-3m-3-3l-3-3m0 0l-3-3m3 3l3 3"></path></svg>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-1">ต้องมีความยาวมากกว่า 4 ตัวอักษร</p>
+                    </div>
+                    <div class="mb-6">
+                        <label for="confirm-password" class="block text-gray-700 text-sm font-bold mb-2">ยืนยันรหัสผ่านใหม่:</label>
+                        <div class="relative">
+                            <input type="password" id="confirm-password" class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 pr-10" required>
+                            <button type="button" id="toggle-confirm-password" class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500">
+                                <svg class="w-5 h-5 eye-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                                <svg class="w-5 h-5 eye-slash-icon hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.542-7 1.274-4.057 5.064-7 9.542-7 .847 0 1.673.124 2.458.35M18.428 14.471A9.957 9.957 0 0012 13a3 3 0 10-3 3M15 12a3 3 0 01-3 3m-3-3a3 3 0 00-3-3m12 9l-3-3m-3-3l-3-3m0 0l-3-3m3 3l3 3"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-center">
+                        <button type="submit" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300">ยืนยันและตั้งรหัสผ่านใหม่</button>
+                    </div>
+                </form>
+                <p id="password-error" class="text-red-500 text-center mt-4 hidden"></p>
+            </div>
+        </div>
+
+
+        <!-- Employee Dashboard Page -->
+        <div id="dashboard-page" class="hidden container mx-auto max-w-3xl">
+             <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg relative">
+                <div class="absolute top-4 right-4 sm:top-6 sm:right-6 bg-gray-100 p-3 rounded-lg shadow text-xs text-center">
+                    <p id="statusText" class="font-bold"></p>
+                </div>
+                
+                <div class="text-center mb-6">
+                    <h1 class="text-2xl font-bold text-gray-800">ข้อมูลพนักงาน</h1>
+                    <p class="text-gray-500">สวัสดีคุณ <span id="userInfoName" class="font-semibold"></span></p>
+                </div>
+
+                <div class="space-y-3 border-t pt-6">
+                    <div class="flex justify-between items-center text-sm"><span class="font-medium text-gray-600">ชื่อ-นามสกุล:</span><span id="userInfoFullName" class="font-semibold text-gray-800 text-right"></span></div>
+                    <div class="flex justify-between items-center text-sm"><span class="font-medium text-gray-600">รหัสพนักงาน:</span><span id="userInfoId" class="font-semibold text-gray-800"></span></div>
+                    <div class="flex justify-between items-center text-sm"><span class="font-medium text-gray-600">ตำแหน่งงาน:</span><span id="userInfoPosition" class="font-semibold text-gray-800 text-right"></span></div>
+                    <div class="flex justify-between items-center text-sm"><span class="font-medium text-gray-600">แผนก:</span><span id="userInfoDepartment" class="font-semibold text-gray-800 text-right"></span></div>
+                    <div class="flex justify-between items-center text-sm"><span class="font-medium text-gray-600">ส่วนงาน:</span><span id="userInfoSection" class="font-semibold text-gray-800 text-right"></span></div>
+                </div>
+
+                <div class="border-t mt-6 pt-6">
+                    <h3 class="text-lg font-bold text-gray-800 mb-4 text-center">สรุปประวัติการปฏิบัติงาน</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาป่วย</span><p id="sickDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลากิจ</span><p id="businessDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาพิธีศพ</span><p id="funeralDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาแต่งงาน</span><p id="marriageDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ขาดงาน</span><p id="absentDays" class="font-bold text-xl text-orange-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาอุปสมบท</span><p id="monkhoodDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาคลอด</span><p id="maternityDays" class="font-bold text-xl text-blue-600"></p></div>
+                        <div class="bg-gray-50 p-3 rounded-lg"><span class="text-sm text-gray-500">ลาอื่นๆ</span><p id="othersDays" class="font-bold text-xl text-blue-600"></p></div>
+                    </div>
+                     <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="text-center bg-blue-100 p-4 rounded-lg"><span class="text-md font-medium text-blue-800">รวมวันลาทั้งหมด</span><p id="totalLeaveDays" class="font-bold text-2xl text-blue-800"></p></div>
+                        <div class="text-center bg-red-100 p-4 rounded-lg"><span class="text-md font-medium text-red-800">คะแนนใบเตือน</span><p id="warningValue" class="font-bold text-2xl text-red-800"></p></div>
+                    </div>
+                </div>
+
+                <div id="action-buttons" class="mt-8 space-y-3">
+                    <button id="startEvaluationButton" class="w-full bg-green-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-700 transition-colors">
+                        เริ่มทำแบบประเมินตนเอง
+                    </button>
+                    <!-- Manager button will be injected here by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Evaluation Page -->
+        <div id="evaluation-page" class="hidden">
+             <div class="bg-white p-6 md:p-8 rounded-lg shadow-lg">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-bold text-gray-800">แบบฟอร์มประเมินตนเอง</h1>
+                        <p class="text-gray-600">สำหรับ: <span id="eval-user-name" class="font-semibold"></span></p>
+                    </div>
+                    <button id="backToDashboardButton" class="w-full sm:w-auto text-sm bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors">กลับแดชบอร์ด</button>
+                </div>
+
+                <div id="real-time-score-container" class="sticky-score bg-white border-2 border-blue-200 p-4 rounded-lg shadow-md mb-8 flex justify-around items-center text-center">
+                    <div>
+                        <p class="text-sm text-gray-500 uppercase font-semibold">คะแนนรวม</p>
+                        <p id="real-time-score" class="text-3xl md:text-4xl font-bold text-blue-600">0.00</p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500 uppercase font-semibold">เกรด</p>
+                        <p id="real-time-grade" class="text-3xl md:text-4xl font-extrabold text-blue-600">N/A</p>
+                    </div>
+                </div>
+                <form id="evaluation-form"></form>
+            </div>
+        </div>
+        
+        <!-- Result Modal -->
+        <div id="result-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center z-50 hidden p-4">
+             <div class="bg-white p-8 rounded-lg shadow-2xl max-w-md w-full text-center transform transition-all scale-95 opacity-0" id="result-modal-content">
+                <h2 class="text-3xl font-bold text-gray-800 mb-4">ผลการประเมิน</h2>
+                <div class="mb-6">
+                    <p class="text-lg text-gray-600">คะแนนรวม (ถ่วงน้ำหนัก)</p>
+                    <p id="final-score" class="text-5xl font-bold text-blue-600 my-2">0.00</p>
+                    <p class="text-lg text-gray-600">เกรดที่ได้</p>
+                    <p id="final-grade" class="text-4xl font-extrabold text-green-500 my-2">A</p>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-center space-y-3 sm:space-y-0 sm:space-x-4">
+                    <button id="confirm-submit-btn" class="w-full bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300">ยืนยันและบันทึกผล</button>
+                    <button id="cancel-submit-btn" class="w-full bg-gray-400 hover:bg-gray-600 text-white font-bold py-2 px-6 rounded-lg transition duration-300">แก้ไข</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success Page -->
+        <div id="success-page" class="hidden">
+            <div class="bg-white p-8 rounded-lg shadow-lg text-center max-w-md mx-auto">
+                <svg class="w-16 h-16 text-green-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">บันทึกข้อมูลสำเร็จ!</h1>
+                <p class="text-gray-600 mb-6">ผลการประเมินของคุณได้ถูกบันทึกเรียบร้อยแล้ว</p>
+                <button id="back-to-dashboard-btn" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300">กลับสู่หน้าหลัก</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            const appState = { currentUser: null, evaluationData: null, lastResult: { finalScore: 0, finalGrade: 'N/A' } };
+            const elements = {
+                loading: document.getElementById('loading'),
+                loginPage: document.getElementById('login-page'),
+                changePasswordPage: document.getElementById('change-password-page'),
+                dashboardPage: document.getElementById('dashboard-page'),
+                evaluationPage: document.getElementById('evaluation-page'),
+                successPage: document.getElementById('success-page'),
+                resultModal: document.getElementById('result-modal'),
+                loginForm: document.getElementById('login-form'),
+                changePasswordForm: document.getElementById('change-password-form'),
+                evaluationForm: document.getElementById('evaluation-form'),
+                startEvaluationButton: document.getElementById('startEvaluationButton'),
+                backToDashboardButton: document.getElementById('backToDashboardButton'),
+                confirmSubmitBtn: document.getElementById('confirm-submit-btn'),
+                cancelSubmitBtn: document.getElementById('cancel-submit-btn'),
+                backToDashboardBtn: document.getElementById('back-to-dashboard-btn'),
+                passwordError: document.getElementById('password-error'),
+                actionButtons: document.getElementById('action-buttons'),
+            };
+
+            // --- Password Visibility Toggle ---
+            function setupPasswordToggle(buttonId) {
+                const toggleButton = document.getElementById(buttonId);
+                if (!toggleButton) return;
+
+                const passwordInput = toggleButton.previousElementSibling;
+                const eyeIcon = toggleButton.querySelector('.eye-icon');
+                const eyeSlashIcon = toggleButton.querySelector('.eye-slash-icon');
+
+                if (!passwordInput || !eyeIcon || !eyeSlashIcon) return;
+
+                toggleButton.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (passwordInput.type === 'password') {
+                        passwordInput.type = 'text';
+                        eyeIcon.classList.add('hidden');
+                        eyeSlashIcon.classList.remove('hidden');
+                    } else {
+                        passwordInput.type = 'password';
+                        eyeIcon.classList.remove('hidden');
+                        eyeSlashIcon.classList.add('hidden');
+                    }
+                });
+            }
+            
+            setupPasswordToggle('toggle-password');
+            setupPasswordToggle('toggle-new-password');
+            setupPasswordToggle('toggle-confirm-password');
+            // --- END Password Toggle ---
+
+            function showPage(page) {
+                [elements.loginPage, elements.changePasswordPage, elements.dashboardPage, elements.evaluationPage, elements.successPage].forEach(p => p.classList.add('hidden'));
+                page.classList.remove('hidden');
+            }
+            
+            function showLoader(show = true) { elements.loading.classList.toggle('hidden', !show); }
+            
+            function showModal(show = true) {
+                const content = document.getElementById('result-modal-content');
+                if (show) {
+                    elements.resultModal.classList.remove('hidden');
+                    setTimeout(() => content.classList.remove('scale-95', 'opacity-0'), 10);
+                } else {
+                    content.classList.add('scale-95', 'opacity-0');
+                    setTimeout(() => elements.resultModal.classList.add('hidden'), 200);
+                }
+            }
+            
+            function onApiFailure(error) {
+                showLoader(false);
+                console.error("API Failure:", error);
+                const userMessage = error.message && error.message.includes("Lock Timeout")
+                    ? "ขออภัย ระบบกำลังมีการใช้งานหนาแน่น กรุณารอสักครู่แล้วลองอีกครั้ง"
+                    : 'เกิดข้อผิดพลาดในการเชื่อมต่อกับเซิร์ฟเวอร์: ' + (error.message || JSON.stringify(error));
+                alert(userMessage);
+            }
+
+            function onLoginSubmit(event) {
+                event.preventDefault();
+                showLoader();
+                const credentials = {
+                    employeeId: document.getElementById('employee-id').value,
+                    password: document.getElementById('password').value
+                };
+                google.script.run
+                    .withSuccessHandler(onLoginSuccess)
+                    .withFailureHandler(onApiFailure)
+                    .checkLogin(credentials);
+            }
+
+            function onLoginSuccess(user) {
+                showLoader(false);
+                if (user && !user.error) {
+                    appState.currentUser = user;
+                    document.getElementById('login-error').classList.add('hidden');
+                    if (user.requiresPasswordChange) {
+                        showPage(elements.changePasswordPage);
+                    } else {
+                        populateDashboard(user);
+                        showPage(elements.dashboardPage);
+                        fetchEmployeeStatus(user.employeeId);
+                    }
+                } else {
+                    document.getElementById('login-error').classList.remove('hidden');
+                }
+            }
+            
+            function onChangePasswordSubmit(event) {
+                event.preventDefault();
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                const errorEl = elements.passwordError;
+                errorEl.classList.add('hidden');
+                if (newPassword.length <= 4) {
+                    errorEl.textContent = 'รหัสผ่านใหม่ต้องมีความยาวมากกว่า 4 ตัวอักษร';
+                    errorEl.classList.remove('hidden');
+                    return;
+                }
+                if (newPassword !== confirmPassword) {
+                    errorEl.textContent = 'รหัสผ่านใหม่และการยืนยันไม่ตรงกัน';
+                    errorEl.classList.remove('hidden');
+                    return;
+                }
+                showLoader();
+                google.script.run
+                    .withSuccessHandler(onPasswordUpdateSuccess)
+                    .withFailureHandler(onApiFailure)
+                    .updatePassword(appState.currentUser.employeeId, newPassword);
+            }
+
+            function onPasswordUpdateSuccess(response) {
+                showLoader(false);
+                if (response && response.error) {
+                    elements.passwordError.textContent = response.error;
+                    elements.passwordError.classList.remove('hidden');
+                } else {
+                    alert('อัปเดตรหัสผ่านสำเร็จ! กรุณาเข้าสู่ระบบอีกครั้ง');
+                    document.getElementById('login-form').reset();
+                    document.getElementById('change-password-form').reset();
+                    showPage(elements.loginPage);
+                }
+            }
+
+            function populateDashboard(user) {
+                document.getElementById('userInfoName').textContent = user.firstName;
+                document.getElementById('userInfoFullName').textContent = `${user.firstName} ${user.lastName}`;
+                document.getElementById('userInfoId').textContent = user.employeeId;
+                document.getElementById('userInfoPosition').textContent = user.position || '-';
+                document.getElementById('userInfoDepartment').textContent = user.department || '-';
+                document.getElementById('userInfoSection').textContent = user.section || '-';
+                const leaves = user.leaves || {};
+                document.getElementById('sickDays').textContent = leaves.sick || 0;
+                document.getElementById('businessDays').textContent = leaves.business || 0;
+                document.getElementById('funeralDays').textContent = leaves.funeral || 0;
+                document.getElementById('marriageDays').textContent = leaves.marriage || 0;
+                document.getElementById('absentDays').textContent = leaves.absent || 0;
+                document.getElementById('monkhoodDays').textContent = leaves.monkhood || 0;
+                document.getElementById('maternityDays').textContent = leaves.maternity || 0;
+                document.getElementById('othersDays').textContent = leaves.others || 0;
+                document.getElementById('totalLeaveDays').textContent = leaves.total || 0;
+                const warnings = user.warnings || {};
+                const totalWarningValue = (warnings.verbal || 0) * 0.25 + (warnings.written || 0) * 0.5 + (warnings.suspension || 0) * 0.75;
+                document.getElementById('warningValue').textContent = totalWarningValue.toFixed(2);
+
+                const existingButton = document.getElementById('manager-button');
+                if(existingButton) existingButton.remove();
+
+                if (user.isManager) {
+                    const managerButton = document.createElement('button');
+                    managerButton.id = 'manager-button';
+                    managerButton.className = 'w-full bg-blue-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-blue-800 transition-colors';
+                    managerButton.textContent = 'ไปที่หน้าประเมินทีม';
+                    managerButton.onclick = () => {
+                        const baseUrl = "<?!= ScriptApp.getService().getUrl() ?>";
+                        window.top.location.href = `${baseUrl}?page=manager&uid=${user.employeeId}`;
+                    };
+                    elements.actionButtons.appendChild(managerButton);
+                }
+            }
+
+            function fetchEmployeeStatus(employeeId) {
+                google.script.run
+                    .withSuccessHandler(statusList => {
+                        if (statusList && statusList.length > 0 && !statusList.error) {
+                            populateStatusBox(statusList);
+                        }
+                    })
+                    .withFailureHandler(onApiFailure)
+                    .getEmployeeStatus(employeeId);
+            }
+            
+            function populateStatusBox(statusList) {
+                if (!statusList || statusList.length === 0) return;
+                const status = statusList[0];
+                const statusTextEl = document.getElementById('statusText');
+                const isCompleted = status.status === 'ประเมินสำเร็จ';
+                statusTextEl.textContent = status.status;
+                statusTextEl.className = `font-bold ${isCompleted ? 'text-green-600' : 'text-orange-600'}`;
+            }
+
+            function onStartEvaluationClick() {
+                showLoader();
+                google.script.run
+                    .withSuccessHandler(onGetInitialDataSuccess)
+                    .withFailureHandler(onApiFailure)
+                    .getEvaluationFormData(appState.currentUser.employeeId);
+            }
+
+            function onGetInitialDataSuccess(data) {
+                showLoader(false);
+                if (data && !data.error) {
+                    appState.evaluationData = data; 
+                    populateEvaluationForm(data);
+                    showPage(elements.evaluationPage);
+                    updateRealTimeScore();
+                } else {
+                    alert('ไม่พบข้อมูลการประเมินสำหรับตำแหน่งงานนี้ หรือมีข้อผิดพลาด: ' + (data ? data.error : 'Unknown error'));
+                }
+            }
+            
+            function populateEvaluationForm(data) {
+                document.getElementById('eval-user-name').textContent = `${data.user.firstName} ${data.user.lastName}`;
+                const topicsSection = document.createElement('div');
+                const groupedTopics = data.topics.reduce((acc, topic) => {
+                    if (!acc[topic.type]) acc[topic.type] = [];
+                    acc[topic.type].push(topic);
+                    return acc;
+                }, {});
+                const groupTitles = { 'Competency': 'พฤติกรรมและการปฏิบัติตน', 'Leadership': 'ภาวะผู้นำ (Leadership)', 'KPI': 'ดัชนีชี้วัดผลงาน (KPIs)' };
+                for (const groupName in groupTitles) {
+                    if (groupedTopics[groupName]) {
+                        topicsSection.innerHTML += `<h2 class="text-xl font-semibold text-gray-700 border-b-2 border-gray-200 pb-2 mb-4 mt-6">${groupTitles[groupName]}</h2>`;
+                        groupedTopics[groupName].forEach(topic => {
+                            topicsSection.innerHTML += `
+                                <div class="mb-6 p-4 border rounded-lg bg-gray-50/80">
+                                    <div class="flex justify-between items-start gap-4">
+                                        <div class="flex-grow">
+                                            <h3 class="font-semibold text-md text-gray-800">${topic.name}</h3>
+                                            <p class="text-sm text-gray-600 mt-1 mb-3">${topic.description}</p>
+                                        </div>
+                                        <div class="flex-shrink-0"><div class="px-2 py-1 bg-gray-200 text-gray-700 text-sm font-semibold rounded">${topic.weight}%</div></div>
+                                    </div>
+                                    <div class="flex items-center justify-around sm:justify-center sm:space-x-4 md:space-x-6 pt-2">
+                                        ${[1, 2, 3, 4, 5].map(score => `
+                                            <label class="flex flex-col items-center cursor-pointer">
+                                                <input type="radio" name="${topic.id}" value="${score}" class="score-radio" required>
+                                                <span class="mt-2 text-sm font-bold">${score}</span>
+                                            </label>
+                                        `).join('')}
+                                    </div>
+                                </div>`;
+                        });
+                    }
+                }
+                elements.evaluationForm.innerHTML = `
+                    ${topicsSection.innerHTML}
+                    <div class="mt-8">
+                        <h2 class="text-xl font-semibold text-gray-700 border-b-2 border-gray-200 pb-2 mb-4">ความคิดเห็นเพิ่มเติม</h2>
+                        <textarea id="comments" rows="4" class="shadow-sm appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline" placeholder="ระบุความคิดเห็น..."></textarea>
+                    </div>
+                    <div class="mt-8 text-center"><button type="submit" class="w-full sm:w-auto bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg text-lg">ส่งผลการประเมิน</button></div>
+                `;
+            }
+            
+            function onEvaluationSubmit(event) {
+                event.preventDefault();
+                const { score, grade } = calculateFinalScoreAndGrade();
+                appState.lastResult = { finalScore: score, finalGrade: grade };
+                document.getElementById('final-score').textContent = score.toFixed(2);
+                document.getElementById('final-grade').textContent = grade;
+                document.getElementById('final-grade').className = `text-4xl font-extrabold ${getGradeColor(grade)}`;
+                showModal();
+            }
+            
+            function onConfirmSubmitClick() {
+                showModal(false); showLoader();
+                const formData = new FormData(elements.evaluationForm);
+                const allTopics = [...appState.evaluationData.topics, ...appState.evaluationData.autoTopics];
+                const formattedScores = {};
+                const groupAndMap = (types, prefix) => {
+                    allTopics.filter(t => types.includes(t.type)).forEach((topic, index) => {
+                        const key = `${prefix}${index + 1}_Score`;
+                        formattedScores[key] = (topic.type === 'Attendance' || topic.type === 'Warning') ? topic.score : (formData.get(topic.id) || 'N/A');
+                    });
+                };
+                groupAndMap(['Competency', 'Attendance', 'Warning'], 'Competency');
+                groupAndMap(['Leadership'], 'Leadership');
+                groupAndMap(['KPI'], 'KPI');
+                const dataToSave = {
+                    user: appState.evaluationData.user,
+                    scores: formattedScores,
+                    comments: document.getElementById('comments').value,
+                    finalScore: appState.lastResult.finalScore,
+                    finalGrade: appState.lastResult.finalGrade,
+                };
+                google.script.run
+                    .withSuccessHandler(onSaveSuccess)
+                    .withFailureHandler(onApiFailure)
+                    .saveEvaluationData(dataToSave);
+            }
+
+            function onSaveSuccess(message) {
+                showLoader(false);
+                if (message && message.error) {
+                    onApiFailure({ message: message.error });
+                } else {
+                    showPage(elements.successPage);
+                }
+            }
+
+            function onBackToDashboardClick() {
+                elements.evaluationForm.innerHTML = '';
+                showPage(elements.dashboardPage);
+                fetchEmployeeStatus(appState.currentUser.employeeId);
+            }
+            
+            function updateRealTimeScore() {
+                if (!appState.evaluationData) return;
+                const { score, grade, color } = calculateFinalScoreAndGrade();
+                const realTimeScoreEl = document.getElementById('real-time-score');
+                const realTimeGradeEl = document.getElementById('real-time-grade');
+                realTimeScoreEl.textContent = score.toFixed(2);
+                realTimeGradeEl.textContent = grade;
+                realTimeScoreEl.className = `text-3xl md:text-4xl font-bold ${color}`;
+                realTimeGradeEl.className = `text-3xl md:text-4xl font-extrabold ${color}`;
+            }
+
+            function getGradeColor(grade) {
+                switch(grade) {
+                    case 'UN': return 'text-red-600'; case 'I': return 'text-orange-500';
+                    case 'PME': return 'text-yellow-500'; case 'ME': return 'text-blue-500';
+                    case 'VG': return 'text-green-500'; case 'O': return 'text-emerald-600';
+                    default: return 'text-gray-500';
+                }
+            }
+            
+            function calculateFinalScoreAndGrade() {
+                if (!appState.evaluationData) return { score: 0, grade: 'N/A' };
+                const formData = new FormData(elements.evaluationForm);
+                const manualScores = {};
+                for (const [name, value] of formData.entries()) manualScores[name] = parseInt(value, 10);
+                const allTopics = [...appState.evaluationData.topics, ...appState.evaluationData.autoTopics];
+                const topicScores = new Map(allTopics.map(t => [t.id, (t.type === 'Attendance' || t.type === 'Warning') ? t.score : (manualScores[t.id] || 0)]));
+                const groupScores = { competency: 0, leadership: 0, kpi: 0 };
+                allTopics.forEach(t => {
+                    const groupKey = (t.type === 'Attendance' || t.type === 'Warning' || t.type === 'Competency') ? 'competency' 
+                                 : (t.type === 'Leadership') ? 'leadership'
+                                 : 'kpi';
+                    if (groupScores.hasOwnProperty(groupKey)) groupScores[groupKey] += (topicScores.get(t.id) || 0) * (t.weight / 100);
+                });
+                const { competency, leadership, kpi } = appState.evaluationData.macroWeights;
+                const finalScore = (groupScores.competency * (competency / 100)) + (groupScores.leadership * (leadership / 100)) + (groupScores.kpi * (kpi / 100));
+                const { grade, color } = getGradeAndColor(finalScore);
+                return { score: finalScore, grade, color };
+            }
+            
+            function getGradeAndColor(score) {
+                let grade = 'N/A';
+                if (score <= 1.2) grade = 'UN'; else if (score <= 1.8) grade = 'I';
+                else if (score <= 2.6) grade = 'PME'; else if (score <= 3.4) grade = 'ME';
+                else if (score <= 4.2) grade = 'VG'; else if (score <= 5) grade = 'O';
+                return { grade, color: getGradeColor(grade) };
+            }
+            
+            // --- Initial Setup ---
+            elements.loginForm.addEventListener('submit', onLoginSubmit);
+            elements.changePasswordForm.addEventListener('submit', onChangePasswordSubmit);
+            elements.evaluationForm.addEventListener('submit', onEvaluationSubmit);
+            elements.evaluationForm.addEventListener('change', updateRealTimeScore);
+            elements.cancelSubmitBtn.addEventListener('click', () => showModal(false));
+            elements.confirmSubmitBtn.addEventListener('click', onConfirmSubmitClick);
+            elements.startEvaluationButton.addEventListener('click', onStartEvaluationClick);
+            elements.backToDashboardButton.addEventListener('click', onBackToDashboardClick);
+            elements.backToDashboardBtn.addEventListener('click', onBackToDashboardClick);
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
